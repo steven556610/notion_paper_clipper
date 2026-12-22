@@ -8,6 +8,7 @@ import requests
 
 from server.schemas import PaperMetadata
 from server.services.html_parser import extract_arxiv_id, extract_year, normalize_doi
+from server.services.institution_extractor import normalize_institutions, scan_pdf_for_institutions
 from server.services.repo_finder import extract_repos_from_text, normalize_repo_url, scan_pdf_for_repos
 
 API_HEADERS = {"User-Agent": "NotionPaperClipper/1.0 (local research tool)"}
@@ -57,6 +58,15 @@ def _enrich_from_crossref(paper: PaperMetadata) -> bool:
             full = f"{given} {family}".strip() or (author.get("name") or "").strip()
             if full:
                 paper.authors.append(full)
+
+    if not paper.institutions:
+        cr_affs = []
+        for author in msg.get("author", []):
+            for aff in author.get("affiliation") or []:
+                if isinstance(aff, dict) and aff.get("name"):
+                    cr_affs.append(str(aff["name"]).strip())
+        if cr_affs:
+            paper.institutions = normalize_institutions(cr_affs)
 
     if not paper.venue:
         containers = msg.get("container-title") or msg.get("short-container-title") or []
@@ -195,6 +205,15 @@ def _enrich_from_pubmed(paper: PaperMetadata) -> bool:
             if name:
                 paper.authors.append(name)
 
+    if not paper.institutions:
+        pm_affs = [
+            (el.text or "").strip()
+            for el in article.findall(".//AuthorList/Author/AffiliationInfo/Affiliation")
+            if el.text and el.text.strip()
+        ]
+        if pm_affs:
+            paper.institutions = normalize_institutions(pm_affs)
+
     if not paper.abstract or len(paper.abstract) < 60:
         parts = []
         for ab in article.findall(".//Abstract/AbstractText"):
@@ -263,6 +282,15 @@ def _enrich_from_openalex(paper: PaperMetadata) -> bool:
         paper.year = data["publication_year"]
     if not paper.date and data.get("publication_date"):
         paper.date = str(data["publication_date"])
+
+    if not paper.institutions:
+        oa_affs = []
+        for authorship in data.get("authorships") or []:
+            for inst in authorship.get("institutions") or []:
+                if inst.get("display_name"):
+                    oa_affs.append(str(inst["display_name"]).strip())
+        if oa_affs:
+            paper.institutions = normalize_institutions(oa_affs)
 
     return True
 
@@ -372,9 +400,19 @@ def enrich_metadata(
         if _enrich_from_crossref(paper):
             paper.source_enriched.append("Crossref")
 
-    if paper.doi and (not paper.abstract or len(paper.abstract) < 80 or paper.citations is None or not paper.pdf_url):
+    if paper.doi and (
+        not paper.abstract
+        or len(paper.abstract) < 80
+        or paper.citations is None
+        or not paper.pdf_url
+        or not paper.institutions
+    ):
         if _enrich_from_openalex(paper):
             paper.source_enriched.append("OpenAlex")
+
+    # Normalize any user/extension-provided institutions
+    if paper.institutions:
+        paper.institutions = normalize_institutions(paper.institutions)
 
     # Also check enriched abstract for repo URLs if still missing
     if not paper.repo_url and paper.abstract:
@@ -385,10 +423,10 @@ def enrich_metadata(
         if paper.repo_urls:
             paper.repo_url = paper.repo_urls[0]
 
-    # Lightweight PDF repo scan (ONLY when webpage/abstract didn't yield a repo; never sent to LLM)
-    if scan_pdf_for_repo and not paper.repo_url:
+    # Lightweight PDF scan for missing repo URL and/or missing institutions (never sent to LLM)
+    if scan_pdf_for_repo:
         pdf_target = local_pdf_path or paper.pdf_url
-        if pdf_target:
+        if pdf_target and not paper.repo_url:
             pdf_repos = scan_pdf_for_repos(pdf_target, title=paper.title)
             for repo_u in pdf_repos:
                 if repo_u not in paper.repo_urls:
@@ -396,6 +434,11 @@ def enrich_metadata(
             if paper.repo_urls:
                 paper.repo_url = paper.repo_urls[0]
                 paper.source_enriched.append("PDF-RepoScan")
+        if pdf_target and not paper.institutions:
+            pdf_insts = scan_pdf_for_institutions(pdf_target)
+            if pdf_insts:
+                paper.institutions = pdf_insts
+                paper.source_enriched.append("PDF-InstScan")
 
     if not paper.year and paper.date:
         paper.year = extract_year(paper.date)

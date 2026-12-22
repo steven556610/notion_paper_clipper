@@ -59,6 +59,7 @@ def payload_to_metadata(payload: PaperPayload) -> PaperMetadata:
     return PaperMetadata(
         title=payload.title,
         authors=list(payload.authors),
+        institutions=list(payload.institutions),
         date=payload.date,
         year=payload.year,
         venue=payload.venue,

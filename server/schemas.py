@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 class PaperMetadata(BaseModel):
     title: str = ""
     authors: list[str] = Field(default_factory=list)
+    institutions: list[str] = Field(default_factory=list)
     date: str = ""
     year: int | None = None
     venue: str = ""
@@ -33,6 +34,7 @@ class PaperPayload(BaseModel):
     database_name: str = ""
     title: str
     authors: list[str] = Field(default_factory=list)
+    institutions: list[str] = Field(default_factory=list)
     date: str = ""
     year: int | None = None
     venue: str = ""

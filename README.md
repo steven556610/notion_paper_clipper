@@ -13,7 +13,7 @@ flowchart LR
     BR["Local FastAPI Bridge\n127.0.0.1:8765 (launchd 常駐)"]
     PARSE["HTML / Metadata / Repo 掃描\nCrossref / arXiv / PubMed / OpenAlex\n+ 網頁與 pypdf 程式碼連結偵測"]
     LLM["(選配) LM Studio\nmeta/muse-glimmer-1.5\n僅用 Metadata + Abstract\n絕不傳送 PDF 全文"]
-    NOTION["Notion 各主題文獻 Database\nName / html / Date / journal / keyword / repo\n+ Page Body 保留完整 Abstract 與 BibTeX"]
+    NOTION["Notion 各主題文獻 Database\nName / html / Date / journal / institution / keyword / repo\n+ Page Body 保留完整 Abstract 與 BibTeX"]
     DL["~/Downloads/Papers/\nChrome 下載 PDF (保留 VPN/登入權限)"]
 
     EXT -- "選配下載" --> DL
@@ -27,11 +27,11 @@ flowchart LR
 
 這 3 個頁面都位於 `Wei-Lin Su / Work Times` 底下，且全部對齊同一套標準結構：
 
-| 主題頁面 | 文獻主表（6 欄標準格式） | 每日閱讀與實作表（供 `daily_integrate` 同步） |
+| 主題頁面 | 文獻主表（7 欄標準格式） | 每日閱讀與實作表（供 `daily_integrate` 同步） |
 | :--- | :--- | :--- |
-| [AI for science related literature](https://app.notion.com/p/437a243219e580e09ceadcbf5bce8d75) | `AI for science related literature` (`Name`, `html`, `Date`, `journal`, `keyword`, `repo`) | `Daily Reading & Experiment Log`（含 `Related_Paper` 關聯上方文獻表） |
-| [Model editing literature](https://app.notion.com/p/43ea243219e58096b796cfa1f3f5f9f1) | `Model editing literature` (`Name`, `html`, `Date`, `journal`, `keyword`, `repo`) | `Daily Reading & Experiment Log`（含 `Related_Paper` 關聯上方文獻表） |
-| [Model merging literature](https://app.notion.com/p/43ea243219e580d4bbcfd9bfbd0e42a3) | `Model merging literature` (`Name`, `html`, `Date`, `journal`, `keyword`, `repo`) | `Daily Reading & Experiment Log`（含 `Related_Paper` 關聯上方文獻表） |
+| [AI for science related literature](https://app.notion.com/p/437a243219e580e09ceadcbf5bce8d75) | `AI for science related literature` (`Name`, `html`, `Date`, `journal`, `institution`, `keyword`, `repo`) | `Daily Reading & Experiment Log`（含 `Related_Paper` 關聯上方文獻表） |
+| [Model editing literature](https://app.notion.com/p/43ea243219e58096b796cfa1f3f5f9f1) | `Model editing literature` (`Name`, `html`, `Date`, `journal`, `institution`, `keyword`, `repo`) | `Daily Reading & Experiment Log`（含 `Related_Paper` 關聯上方文獻表） |
+| [Model merging literature](https://app.notion.com/p/43ea243219e580d4bbcfd9bfbd0e42a3) | `Model merging literature` (`Name`, `html`, `Date`, `journal`, `institution`, `keyword`, `repo`) | `Daily Reading & Experiment Log`（含 `Related_Paper` 關聯上方文獻表） |
 
 > **為什麼表格裡不放 `abstract` 欄位？**
 > 為了讓 Table View 清爽好掃描，每篇論文的完整原始摘要（`Original Abstract`）與 `BibTeX` 都會完整保存在該頁的 **Page Body 折疊區塊**裡。後續你可以隨時透過 OpenCode (`meta/muse-glimmer-1.5`) + Notion MCP 讀取 Page Body 進行進階摘要、比較或跨論文整理，完全不遺失資訊！
@@ -69,7 +69,7 @@ flowchart LR
 
 1. 在 Chrome 打開任一篇期刊或會議文章（支援 **Nature / Science / Cell / Springer / IEEE / PubMed / PMC / bioRxiv / medRxiv / arXiv / OpenReview / ACL Anthology**）。
 2. 點擊工具列上的 **Notion Paper Clipper** 圖示：
-   - **自動擷取預覽**：會自動填入標題、期刊/會議、年份、作者、DOI/arXiv/PMID，以及自動掃描頁面 `Code availability` / Abstract 抓出的 **`Code / Repo URL`**（若偵測到多個 Repo 如 `AI-Scientist` 與 `AI-Scientist-v2`，下方會出現快選按鈕讓你一鍵切換）。
+   - **自動擷取預覽**：會自動填入標題、期刊/會議、年份、作者、**機構／大公司／名校（`institution`）**、DOI/arXiv/PMID，以及自動掃描頁面 `Code availability` / Abstract 抓出的 **`Code / Repo URL`**（若偵測到多個 Repo 如 `AI-Scientist` 與 `AI-Scientist-v2`，下方會出現快選按鈕讓你一鍵切換）。
    - **選擇目標主題 Database**：
      - 下拉選單已自動隱藏每天產生的未命名暫存表（`New database`），並將 3 個常用文獻庫置頂顯示在 **`⭐ 常用 / 文獻資料庫`** 分組（設定位於 [config/pinned_databases.json](config/pinned_databases.json)）。
      - 支援關鍵字即時篩選、記憶上次選過的資料庫，也可點右上角 **`☆ 釘選`** 把任何新文獻庫釘到最上方；若想看到工作區所有表格，可勾選下方「顯示全部 Databases」。
@@ -127,7 +127,7 @@ conda run -n notion_paper_clipper python script/paperclip.py "https://www.nature
 
 日後如果有新研究領域（例如 `Cancer Vaccine literature` 或 `Protein Design literature`）：
 
-1. 在 Notion 的 **`Work Times`** 頁面底下，對任一現有文獻頁（例如 `Model editing literature`）點擊 `...` → **Duplicate**（會完整複製 6 欄標準格式 `Name / html / Date / journal / keyword / repo` 與下方 `Daily Reading & Experiment Log`，且自動繼承 `LLM_associate` 權限）。
+1. 在 Notion 的 **`Work Times`** 頁面底下，對任一現有文獻頁（例如 `Model editing literature`）點擊 `...` → **Duplicate**（會完整複製 7 欄標準格式 `Name / html / Date / journal / institution / keyword / repo` 與下方 `Daily Reading & Experiment Log`，且自動繼承 `LLM_associate` 權限）。
 2. 把新頁面與裡面的文獻 Table 改名為你的新領域名稱（例如 `Cancer Vaccine literature`），清空範例資料。
 3. 打開 Chrome Extension，點擊目標資料庫右上角的 **`↻ 重新整理`**，新主題就會自動出現在下拉選單中；按下 **`☆ 釘選`** 就能把它固定在最上方！
    *(若也想同步把每日工作表格寫進該頁下方的 `Daily Reading & Experiment Log`，只要在 `notion_auto_integrator` 執行一次 `--add-project` 即可。)*

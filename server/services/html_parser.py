@@ -10,6 +10,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from server.schemas import PaperMetadata
+from server.services.institution_extractor import normalize_institutions
 from server.services.repo_finder import extract_repos_from_html
 
 USER_AGENT = (
@@ -149,6 +150,38 @@ def parse_paper_html(html: str, url: str = "") -> PaperMetadata:
         if a and a not in seen_authors:
             seen_authors.add(a)
             clean_authors.append(a)
+
+    # 2b. Author Institutions / Affiliations (Big Tech / Universities / Research Labs)
+    raw_affiliations = _get_meta_values(soup, ["citation_author_institution", "citation_institution"])
+    if json_ld.get("author"):
+        raw_authors_ld = json_ld["author"]
+        if not isinstance(raw_authors_ld, list):
+            raw_authors_ld = [raw_authors_ld]
+        for a in raw_authors_ld:
+            if not isinstance(a, dict):
+                continue
+            affs = a.get("affiliation")
+            if not affs:
+                continue
+            if not isinstance(affs, list):
+                affs = [affs]
+            for aff in affs:
+                if isinstance(aff, dict) and aff.get("name"):
+                    raw_affiliations.append(_clean_text(str(aff["name"])))
+                elif isinstance(aff, str):
+                    raw_affiliations.append(_clean_text(aff))
+    if not raw_affiliations:
+        for sel in [
+            ".c-article-author-affiliation__address",
+            ".affiliations li",
+            ".author-affiliation",
+            ".affiliation-list li",
+        ]:
+            for el in soup.select(sel):
+                txt = _clean_text(el.get_text(" ", strip=True))
+                if txt:
+                    raw_affiliations.append(txt)
+    institutions = normalize_institutions(raw_affiliations)
 
     # 3. Date & Year
     dates = _get_meta_values(
@@ -331,6 +364,7 @@ def parse_paper_html(html: str, url: str = "") -> PaperMetadata:
     return PaperMetadata(
         title=title or url or "Untitled Paper",
         authors=clean_authors,
+        institutions=institutions,
         date=date,
         year=year,
         venue=venue,

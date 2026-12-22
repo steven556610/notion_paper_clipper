@@ -160,6 +160,7 @@ def main() -> int:
             print(f"Database : {db_info.name}")
             print(f"Title    : {enriched.title}")
             print(f"Authors  : {', '.join(enriched.authors) or 'N/A'}")
+            print(f"Instit.  : {', '.join(enriched.institutions) or 'N/A'}")
             print(f"Venue    : {enriched.venue or 'N/A'} ({enriched.year or enriched.date or 'N/A'})")
             print(f"DOI      : {enriched.doi or 'N/A'} | arXiv: {enriched.arxiv_id or 'N/A'} | PMID: {enriched.pmid or 'N/A'}")
             print(f"PDF URL  : {enriched.pdf_url or 'N/A'}")
@@ -192,6 +193,7 @@ def main() -> int:
         "status": "duplicate" if result["duplicate"] else "created",
         "title": enriched.title,
         "authors": enriched.authors,
+        "institutions": enriched.institutions,
         "venue": enriched.venue,
         "year": enriched.year,
         "doi": enriched.doi,
@@ -213,6 +215,8 @@ def main() -> int:
         print(f"  Database : {result['database_name']}")
         print(f"  Title    : {enriched.title}")
         print(f"  Venue    : {enriched.venue or 'N/A'} ({enriched.year or enriched.date or 'N/A'})")
+        if enriched.institutions:
+            print(f"  Instit.  : {', '.join(enriched.institutions)}")
         if enriched.repo_url:
             print(f"  Repo     : {enriched.repo_url}")
         print(f"  Notion   : {result['url']}")

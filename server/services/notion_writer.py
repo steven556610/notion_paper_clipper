@@ -244,7 +244,39 @@ def build_dynamic_properties(
             properties[authors_key] = {"rich_text": [{"text": {"content": authors_str}}]}
             used_keys.add(authors_key)
 
-    # 5. Venue / Journal / Conference
+    # 5b. Institutions / Affiliations (Companies / Universities / Labs)
+    if paper.institutions:
+        inst_aliases = {
+            "institution",
+            "institutions",
+            "affiliation",
+            "affiliations",
+            "organization",
+            "org",
+            "lab",
+            "company",
+            "機構",
+            "單位",
+            "學校",
+            "公司",
+        }
+        clean_insts = [i.replace(",", "").strip()[:80] for i in paper.institutions if i.strip()][:8]
+        inst_ms_key = _find_prop("multi_select", inst_aliases)
+        if inst_ms_key and clean_insts:
+            properties[inst_ms_key] = {"multi_select": [{"name": i} for i in clean_insts]}
+            used_keys.add(inst_ms_key)
+        else:
+            inst_sel_key = _find_prop("select", inst_aliases)
+            if inst_sel_key and clean_insts:
+                properties[inst_sel_key] = {"select": {"name": clean_insts[0]}}
+                used_keys.add(inst_sel_key)
+            else:
+                inst_rt_key = _find_prop("rich_text", inst_aliases)
+                if inst_rt_key and clean_insts:
+                    properties[inst_rt_key] = {"rich_text": [{"text": {"content": ", ".join(clean_insts)[:MAX_RICH_TEXT_LEN]}}]}
+                    used_keys.add(inst_rt_key)
+
+    # 6. Venue / Journal / Conference
     if paper.venue:
         venue_aliases = {
             "venue",
@@ -365,9 +397,15 @@ def build_page_blocks(
     """Build full Notion page children blocks so all paper details are preserved regardless of DB schema."""
     meta_lines = [
         f"Authors: {', '.join(paper.authors) if paper.authors else 'N/A'}",
-        f"Venue: {paper.venue or 'N/A'} ({paper.date or paper.year or 'N/A'})",
-        f"Type: {paper.paper_type or 'Article'}",
     ]
+    if paper.institutions:
+        meta_lines.append(f"Institutions: {', '.join(paper.institutions)}")
+    meta_lines.extend(
+        [
+            f"Venue: {paper.venue or 'N/A'} ({paper.date or paper.year or 'N/A'})",
+            f"Type: {paper.paper_type or 'Article'}",
+        ]
+    )
     if paper.doi:
         meta_lines.append(f"DOI: https://doi.org/{paper.doi}")
     if paper.arxiv_id:

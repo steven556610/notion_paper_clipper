@@ -97,6 +97,95 @@
     });
   }
 
+  // 2b. Author Institutions / Affiliations (Big Tech / Top Universities / Labs)
+  const rawAffiliations = getMetas(["citation_author_institution", "citation_institution"]);
+  if (jsonLd.author) {
+    const arr = Array.isArray(jsonLd.author) ? jsonLd.author : [jsonLd.author];
+    arr.forEach((a) => {
+      if (!a || typeof a !== "object" || !a.affiliation) return;
+      const affs = Array.isArray(a.affiliation) ? a.affiliation : [a.affiliation];
+      affs.forEach((aff) => {
+        const name = typeof aff === "string" ? cleanText(aff) : cleanText(aff?.name);
+        if (name && !rawAffiliations.includes(name)) rawAffiliations.push(name);
+      });
+    });
+  }
+  if (!rawAffiliations.length) {
+    for (const sel of [".c-article-author-affiliation__address", ".affiliations li", ".author-affiliation", ".affiliation-list li"]) {
+      document.querySelectorAll(sel).forEach((el) => {
+        const txt = cleanText(el.textContent);
+        if (txt && !rawAffiliations.includes(txt)) rawAffiliations.push(txt);
+      });
+    }
+  }
+  const CANONICAL_ORGS = [
+    ["Google DeepMind", [/\bgoogle\s+deepmind\b/i, /\bdeepmind\b/i]],
+    ["Google Research", [/\bgoogle\s+research\b/i, /\bgoogle\s+brain\b/i, /\bgoogle\b/i]],
+    ["OpenAI", [/\bopenai\b/i]],
+    ["Anthropic", [/\banthropic\b/i]],
+    ["Meta AI", [/\bmeta\s+ai\b/i, /\bmeta\s+fair\b/i, /\bfacebook\s+ai\b/i, /\bmeta\s+platforms\b/i]],
+    ["Microsoft Research", [/\bmicrosoft\s+research\b/i, /\bmicrosoft\b/i]],
+    ["NVIDIA", [/\bnvidia\b/i]],
+    ["Apple", [/\bapple\s+inc\b/i, /\bapple\s+machine\s+learning\b/i]],
+    ["Amazon", [/\bamazon\b/i, /\baws\s+ai\b/i]],
+    ["Sakana AI", [/\bsakana\s+ai\b/i]],
+    ["xAI", [/\bxai\b/i]],
+    ["DeepSeek", [/\bdeepseek\b/i]],
+    ["Alibaba / Qwen", [/\balibaba\b/i, /\bqwen\b/i]],
+    ["ByteDance", [/\bbytedance\b/i]],
+    ["Tencent", [/\btencent\b/i]],
+    ["IBM Research", [/\bibm\s+research\b/i, /\bibm\b/i]],
+    ["Allen Institute for AI (AI2)", [/\ballen\s+institute\s+for\s+(?:artificial\s+intelligence|ai)\b/i]],
+    ["Hugging Face", [/\bhugging\s*face\b/i]],
+    ["Mistral AI", [/\bmistral\s+ai\b/i]],
+    ["Broad Institute", [/\bbroad\s+institute\b/i]],
+    ["MIT", [/\bmassachusetts\s+institute\s+of\s+technology\b/i, /\bmit\b/i]],
+    ["Stanford University", [/\bstanford\b/i]],
+    ["UC Berkeley", [/\buniversity\s+of\s+california\s*,?\s*berkeley\b/i, /\buc\s+berkeley\b/i]],
+    ["Carnegie Mellon University", [/\bcarnegie\s+mellon\b/i]],
+    ["Harvard University", [/\bharvard\b/i]],
+    ["University of Oxford", [/\buniversity\s+of\s+oxford\b/i, /\boxford\s+university\b/i]],
+    ["University of Cambridge", [/\buniversity\s+of\s+cambridge\b/i]],
+    ["ETH Zurich", [/\beth\s+z[uü]rich\b/i]],
+    ["EPFL", [/\bepfl\b/i]],
+    ["Caltech", [/\bcalifornia\s+institute\s+of\s+technology\b/i, /\bcaltech\b/i]],
+    ["Princeton University", [/\bprinceton\b/i]],
+    ["Columbia University", [/\bcolumbia\s+university\b/i]],
+    ["Cornell University", [/\bcornell\s+university\b/i]],
+    ["NYU", [/\bnew\s+york\s+university\b/i, /\bnyu\b/i]],
+    ["University of Washington", [/\buniversity\s+of\s+washington\b/i]],
+    ["University of Toronto", [/\buniversity\s+of\s+toronto\b/i]],
+    ["University of British Columbia", [/\buniversity\s+of\s+british\s+columbia\b/i]],
+    ["Tsinghua University", [/\btsinghua\s+university\b/i]],
+    ["Peking University", [/\bpeking\s+university\b/i]],
+    ["University of Tokyo", [/\buniversity\s+of\s+tokyo\b/i]],
+    ["National Taiwan University", [/\bnational\s+taiwan\s+university\b/i, /國立臺灣大學/]],
+    ["Foxconn Research", [/\bfoxconn\s+research\b/i, /鴻海研究院/]],
+  ];
+  const notableOrgs = [];
+  const otherOrgs = [];
+  for (const raw of rawAffiliations) {
+    let matchedAny = false;
+    for (const [label, pats] of CANONICAL_ORGS) {
+      if (pats.some((p) => p.test(raw))) {
+        if (label === "Google Research" && notableOrgs.includes("Google DeepMind") && !/\bgoogle\s+research\b|\bgoogle\s+brain\b/i.test(raw)) {
+          continue;
+        }
+        if (!notableOrgs.includes(label)) notableOrgs.push(label);
+        matchedAny = true;
+      }
+    }
+    if (!matchedAny) {
+      const segs = raw.split(",").map((s) => s.trim()).filter(Boolean);
+      const picked = segs.find((s) => /\b(university|institute|college|laboratory|hospital|research|labs)\b/i.test(s) && !/^(department|dept\.|school|faculty)/i.test(s)) || segs[0] || "";
+      const cleanOrg = picked.replace(/,/g, "").slice(0, 80).trim();
+      if (cleanOrg && !notableOrgs.includes(cleanOrg) && !otherOrgs.includes(cleanOrg)) {
+        otherOrgs.push(cleanOrg);
+      }
+    }
+  }
+  const institutions = [...notableOrgs, ...otherOrgs].slice(0, 5);
+
   // 3. Date & Year
   const date =
     getMetas([
@@ -356,6 +445,7 @@
   return {
     title: title || url,
     authors,
+    institutions,
     date,
     year,
     venue,

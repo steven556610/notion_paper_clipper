@@ -220,6 +220,7 @@ async function extractFromActiveTab() {
     $("paper-venue").value = paper.venue || "";
     $("paper-year").value = paper.year || "";
     $("paper-authors").value = (paper.authors || []).join(", ");
+    $("paper-institutions").value = (paper.institutions || []).join(", ");
     $("paper-doi").value = paper.doi || (paper.arxiv_id ? `arXiv:${paper.arxiv_id}` : "") || (paper.pmid ? `PMID:${paper.pmid}` : "");
     $("paper-repo").value = paper.repo_url || "";
 
@@ -393,6 +394,10 @@ async function handleSave(e) {
       .value.split(",")
       .map((s) => s.trim())
       .filter(Boolean);
+    const institutions = $("paper-institutions")
+      .value.split(/[,，]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
     const userTags = $("paper-tags")
       .value.split(/[,，]+/)
       .map((s) => s.trim())
@@ -426,6 +431,7 @@ async function handleSave(e) {
       database_name: selectedDb?.name || "",
       title,
       authors,
+      institutions,
       date: extractedPaper?.date || (year ? `${year}` : ""),
       year,
       venue: $("paper-venue").value.trim(),

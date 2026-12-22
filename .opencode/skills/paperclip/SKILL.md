@@ -13,7 +13,7 @@ description: 擷取期刊或會議文獻網址 / 本地 HTML 檔案（或 DOI / 
 
 無需手動建立 Notion Integration 或逐一 Connect 資料庫，並可直接解析 Notion Page URL 裡面的內嵌 Database：
 
-1. **擷取並補齊文獻資訊**（自動掃描網頁與公開 PDF 的 GitHub / GitLab / HuggingFace 程式碼連結 `repo_url`，且絕不傳送 PDF 全文給 LLM）：
+1. **擷取並補齊文獻資訊**（自動掃描網頁、Crossref/PubMed/OpenAlex 與公開 PDF 的 GitHub 程式碼連結 `repo_url` 及所屬大公司／學校機構 `institutions`，絕不傳送 PDF 全文給 LLM）：
    ```bash
    cd /Users/suweilin/projects/notion_paper_clipper
    conda run -n notion_paper_clipper python -c '
@@ -25,7 +25,7 @@ description: 擷取期刊或會議文獻網址 / 本地 HTML 檔案（或 DOI / 
    ' "<URL或HTML路徑>"
    ```
 2. **取得目標 Database Schema**：
-   - 若使用者給的是 **Notion Page URL** 或 **Database URL**：呼叫 `notion-fetch` 取得內嵌的 `collection://...` `data_source_id`，再對該 `collection://...` 呼叫 `notion-fetch` 取得確切欄位名稱與型別（若資料庫有 `repo` 欄位，填入主程式碼連結 `repo_url`，並於 Callout 列出完整 `repo_urls`）。
+   - 若使用者給的是 **Notion Page URL** 或 **Database URL**：呼叫 `notion-fetch` 取得內嵌的 `collection://...` `data_source_id`，再對該 `collection://...` 呼叫 `notion-fetch` 取得確切欄位名稱與型別（若資料庫有 `repo` 欄位填入 `repo_url`；若有 `institution` 欄位填入正規化後的 `institutions` 大公司／學校機構清單，並於 Callout 完整列出）。
    - 若使用者給的是 **Database 名稱**：呼叫 `notion-search` 搜尋該資料庫並 `notion-fetch` 其 `collection://...`。
 3. **檢查重複 & 補齊 Select / Multi-Select 選項**：
    - 呼叫 `notion-query-data-sources`（`rows` 模式）確認該 URL 尚未重複收錄。
