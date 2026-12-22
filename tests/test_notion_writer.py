@@ -116,4 +116,4 @@ def test_build_page_blocks_chunks_long_abstract_and_includes_bibtex():
     # 2600 chars split into 2 paragraph blocks <= 1950 chars each
     assert len(abstract_toggle["toggle"]["children"]) == 2
     assert toggles[1]["toggle"]["children"][0]["type"] == "code"
-    assert toggles[1]["toggle"]["children"][0]["code"]["language"] == "bibtex"
+    assert toggles[1]["toggle"]["children"][0]["code"]["language"] == "latex"

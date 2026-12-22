@@ -504,7 +504,7 @@ def build_page_blocks(
                             "object": "block",
                             "type": "code",
                             "code": {
-                                "language": "bibtex",
+                                "language": "latex",
                                 "rich_text": [{"type": "text", "text": {"content": paper.bibtex[:MAX_RICH_TEXT_LEN]}}],
                             },
                         }
