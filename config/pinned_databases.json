@@ -1,0 +1,12 @@
+{
+  "pinned_database_ids": [
+    "43ea243219e580be82fcd8b1d9c09dfc",
+    "43ea243219e58035b4f1d72fd9fc549b",
+    "43ea243219e580659bc7c4a88e213475"
+  ],
+  "notes": {
+    "43ea243219e580be82fcd8b1d9c09dfc": "AI for science related literature",
+    "43ea243219e58035b4f1d72fd9fc549b": "Model editing literature",
+    "43ea243219e580659bc7c4a88e213475": "Model merging literature"
+  }
+}
