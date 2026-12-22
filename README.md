@@ -147,6 +147,10 @@ conda run -n notion_paper_clipper python script/paperclip.py "https://www.nature
 ./script/manage_launchd.sh logs
 ./script/manage_launchd.sh uninstall
 
+# 選配資安強化：一鍵產生隨機 256-bit BRIDGE_API_KEY、寫入 .env (chmod 600)、複製到剪貼簿並重啟 Bridge
+# 執行後到 Chrome Extension ⚙️ 設定貼上 (Cmd+V) 到 X-Bridge-Token 即可啟用本機驗證
+./script/setup_bridge_token.sh
+
 # 執行完整自動化測試
 conda run -n notion_paper_clipper pytest -v
 ```

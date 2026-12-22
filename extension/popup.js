@@ -315,7 +315,7 @@ function renderJobs(jobs) {
     stageSpan.title = job.error || job.stage;
     meta.appendChild(stageSpan);
 
-    if (job.notion_url) {
+    if (job.notion_url && /^https:\/\//i.test(job.notion_url)) {
       const link = document.createElement("a");
       link.href = job.notion_url;
       link.target = "_blank";
@@ -499,7 +499,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   $("save-settings-btn").addEventListener("click", async () => {
-    bridgeUrl = ($("bridge-url").value.trim() || DEFAULT_BRIDGE_URL).replace(/\/+$/, "");
+    const candidate = ($("bridge-url").value.trim() || DEFAULT_BRIDGE_URL).replace(/\/+$/, "");
+    if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(candidate)) {
+      showAlert("為了安全，Bridge URL 僅允許 http://127.0.0.1 或 http://localhost。", "err");
+      return;
+    }
+    bridgeUrl = candidate;
     bridgeToken = $("bridge-token").value.trim();
     await chrome.storage.local.set({ bridgeUrl, bridgeToken });
     $("settings-panel").classList.add("hidden");

@@ -8,8 +8,21 @@ function sanitizeFilename(title, year) {
   return `Papers/${prefix}${safe}.pdf`;
 }
 
+function isSafeHttpUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch (_) {
+    return false;
+  }
+}
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.action === "DOWNLOAD_PDF") {
+    if (!isSafeHttpUrl(msg.pdfUrl)) {
+      sendResponse({ ok: false, error: "Blocked non-HTTP(S) PDF URL" });
+      return false;
+    }
     const filename = sanitizeFilename(msg.title, msg.year);
     chrome.downloads.download(
       {

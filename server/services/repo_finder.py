@@ -6,8 +6,9 @@ import re
 from pathlib import Path
 from urllib.parse import urlparse
 
-import requests
 from bs4 import BeautifulSoup, Tag
+
+from server.services.url_safety import safe_fetch_public_bytes
 
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -381,42 +382,38 @@ def scan_pdf_bytes_for_repos(pdf_bytes: bytes, *, title: str = "") -> list[str]:
     return _rank_candidates(scores, ref_only)
 
 
-def scan_pdf_for_repos(pdf_source: str | Path, *, title: str = "", timeout: int = 30) -> list[str]:
-    """Scan a local PDF file or open-access PDF URL for code repository URLs (never sent to LLM)."""
+def scan_pdf_for_repos(
+    pdf_source: str | Path,
+    *,
+    title: str = "",
+    timeout: int = 30,
+    allow_local_file: bool = False,
+) -> list[str]:
+    """Scan a local PDF file (only if allow_local_file=True) or public PDF URL for code repo URLs."""
     if not pdf_source:
         return []
     src_str = str(pdf_source).strip()
 
-    # Local PDF file
-    local = Path(src_str).expanduser()
-    if local.exists() and local.is_file():
-        try:
-            return scan_pdf_bytes_for_repos(local.read_bytes(), title=title)
-        except Exception:
-            return []
+    # Local PDF file (CLI explicit --pdf-file only; blocked for untrusted HTTP API payloads)
+    if allow_local_file:
+        local = Path(src_str).expanduser()
+        if local.exists() and local.is_file():
+            try:
+                return scan_pdf_bytes_for_repos(local.read_bytes(), title=title)
+            except Exception:
+                return []
 
-    # Open-access HTTP/HTTPS PDF URL
+    # Open-access public HTTP/HTTPS PDF URL with SSRF & redirect protection
     if src_str.startswith(("http://", "https://")):
         try:
-            resp = requests.get(
+            pdf_bytes = safe_fetch_public_bytes(
                 src_str,
-                headers={"User-Agent": USER_AGENT, "Accept": "application/pdf,*/*"},
+                max_bytes=MAX_PDF_BYTES,
                 timeout=timeout,
-                stream=True,
-                allow_redirects=True,
+                accept="application/pdf,*/*",
+                require_pdf_header=True,
             )
-            if resp.status_code != 200:
-                return []
-            buf = bytearray()
-            for chunk in resp.iter_content(chunk_size=65536):
-                if not chunk:
-                    continue
-                if not buf and not chunk.startswith(b"%PDF"):
-                    return []
-                buf.extend(chunk)
-                if len(buf) > MAX_PDF_BYTES:
-                    return []
-            return scan_pdf_bytes_for_repos(bytes(buf), title=title)
+            return scan_pdf_bytes_for_repos(pdf_bytes, title=title)
         except Exception:
             return []
 

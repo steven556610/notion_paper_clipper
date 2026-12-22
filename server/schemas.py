@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class PaperMetadata(BaseModel):
@@ -56,6 +56,18 @@ class PaperPayload(BaseModel):
     notify_email: bool = False
     local_pdf_filename: str | None = None
     allow_duplicate: bool = False
+
+    @field_validator("url", "pdf_url", "repo_url", mode="before")
+    @classmethod
+    def _validate_http_urls(cls, value: Any) -> Any:
+        if value is None:
+            return None
+        text = str(value).strip()
+        if not text:
+            return None
+        if not text.startswith(("http://", "https://")):
+            raise ValueError("URL fields must start with http:// or https://")
+        return text
 
 
 class SummaryResult(BaseModel):

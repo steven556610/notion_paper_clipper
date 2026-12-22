@@ -4,7 +4,7 @@ import io
 import re
 from pathlib import Path
 
-import requests
+from server.services.url_safety import safe_fetch_public_bytes
 
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -190,40 +190,35 @@ def scan_pdf_bytes_for_institutions(pdf_bytes: bytes) -> list[str]:
     return match_canonical_institutions(header_part)[:5]
 
 
-def scan_pdf_for_institutions(pdf_source: str | Path, timeout: int = 25) -> list[str]:
-    """Lightweight PDF Page-1 institution scan (never sent to LLM)."""
+def scan_pdf_for_institutions(
+    pdf_source: str | Path,
+    *,
+    timeout: int = 25,
+    allow_local_file: bool = False,
+) -> list[str]:
+    """Lightweight PDF Page-1 institution scan with SSRF protection (never sent to LLM)."""
     if not pdf_source:
         return []
     src = str(pdf_source).strip()
 
-    local = Path(src).expanduser()
-    if local.exists() and local.is_file():
-        try:
-            return scan_pdf_bytes_for_institutions(local.read_bytes())
-        except Exception:
-            return []
+    if allow_local_file:
+        local = Path(src).expanduser()
+        if local.exists() and local.is_file():
+            try:
+                return scan_pdf_bytes_for_institutions(local.read_bytes())
+            except Exception:
+                return []
 
     if src.startswith(("http://", "https://")):
         try:
-            resp = requests.get(
+            pdf_bytes = safe_fetch_public_bytes(
                 src,
-                headers={"User-Agent": USER_AGENT, "Accept": "application/pdf,*/*"},
+                max_bytes=MAX_PDF_BYTES,
                 timeout=timeout,
-                stream=True,
-                allow_redirects=True,
+                accept="application/pdf,*/*",
+                require_pdf_header=True,
             )
-            if resp.status_code != 200:
-                return []
-            buf = bytearray()
-            for chunk in resp.iter_content(chunk_size=65536):
-                if not chunk:
-                    continue
-                if not buf and not chunk.startswith(b"%PDF"):
-                    return []
-                buf.extend(chunk)
-                if len(buf) > MAX_PDF_BYTES:
-                    return []
-            return scan_pdf_bytes_for_institutions(bytes(buf))
+            return scan_pdf_bytes_for_institutions(pdf_bytes)
         except Exception:
             return []
 

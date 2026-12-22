@@ -425,9 +425,10 @@ def enrich_metadata(
 
     # Lightweight PDF scan for missing repo URL and/or missing institutions (never sent to LLM)
     if scan_pdf_for_repo:
-        pdf_target = local_pdf_path or paper.pdf_url
+        use_local = bool(local_pdf_path)
+        pdf_target = local_pdf_path if use_local else paper.pdf_url
         if pdf_target and not paper.repo_url:
-            pdf_repos = scan_pdf_for_repos(pdf_target, title=paper.title)
+            pdf_repos = scan_pdf_for_repos(pdf_target, title=paper.title, allow_local_file=use_local)
             for repo_u in pdf_repos:
                 if repo_u not in paper.repo_urls:
                     paper.repo_urls.append(repo_u)
@@ -435,7 +436,7 @@ def enrich_metadata(
                 paper.repo_url = paper.repo_urls[0]
                 paper.source_enriched.append("PDF-RepoScan")
         if pdf_target and not paper.institutions:
-            pdf_insts = scan_pdf_for_institutions(pdf_target)
+            pdf_insts = scan_pdf_for_institutions(pdf_target, allow_local_file=use_local)
             if pdf_insts:
                 paper.institutions = pdf_insts
                 paper.source_enriched.append("PDF-InstScan")

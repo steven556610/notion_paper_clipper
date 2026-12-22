@@ -13,6 +13,7 @@ from server.services.llm_summarizer import summarize_paper
 from server.services.metadata_enricher import enrich_metadata
 from server.services.notifier import notify_paper_saved
 from server.services.notion_writer import NotionWriter
+from server.services.url_safety import safe_fetch_public_bytes
 
 StageCallback = Callable[[str, str], None]
 
@@ -26,29 +27,24 @@ def sanitize_filename(title: str, year: int | None = None) -> str:
 
 
 def download_pdf_to_folder(pdf_url: str, target_dir: Path, filename: str, timeout: int = 45) -> Path | None:
-    """Download an open-access PDF to ~/Downloads/Papers (used by CLI /paperclip --download-pdf)."""
+    """Download an open-access public PDF to ~/Downloads/Papers with SSRF protection."""
     if not pdf_url or not pdf_url.startswith(("http://", "https://")):
         return None
     target_dir.mkdir(parents=True, exist_ok=True)
-    dest = target_dir / filename
+    # Prevent path traversal even if filename was supplied directly
+    safe_name = Path(filename).name
+    dest = target_dir / safe_name
     try:
-        resp = requests.get(
+        pdf_bytes = safe_fetch_public_bytes(
             pdf_url,
-            headers={"User-Agent": USER_AGENT, "Accept": "application/pdf,*/*"},
+            max_bytes=50 * 1024 * 1024,
             timeout=timeout,
-            stream=True,
-            allow_redirects=True,
+            accept="application/pdf,*/*",
+            require_pdf_header=True,
         )
-        resp.raise_for_status()
-        content_type = resp.headers.get("Content-Type", "").lower()
-        first_chunk = next(resp.iter_content(chunk_size=1024), b"")
-        if "pdf" not in content_type and not first_chunk.startswith(b"%PDF"):
+        if not pdf_bytes:
             return None
-        with dest.open("wb") as f:
-            f.write(first_chunk)
-            for chunk in resp.iter_content(chunk_size=65536):
-                if chunk:
-                    f.write(chunk)
+        dest.write_bytes(pdf_bytes)
         return dest
     except Exception as exc:
         print(f"[Warn] PDF download failed ({pdf_url}): {exc}")

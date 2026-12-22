@@ -1,7 +1,10 @@
 from __future__ import annotations
 
-from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query
+import hmac
+
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from server.config import Settings, load_settings
 from server.schemas import (
@@ -37,9 +40,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["Content-Type", "X-Bridge-Token"],
     )
 
+    allowed_hosts = {"127.0.0.1", "localhost", "testserver"}
+
+    @app.middleware("http")
+    async def verify_local_host_header(request: Request, call_next):
+        """Block DNS rebinding attacks by rejecting unexpected Host headers."""
+        raw_host = (request.headers.get("host") or "").strip().lower()
+        hostname = raw_host.split(":")[0]
+        if hostname not in allowed_hosts:
+            return JSONResponse(status_code=403, content={"detail": "Forbidden Host header"})
+        return await call_next(request)
+
     def verify_bridge_token(x_bridge_token: str | None = Header(default=None)) -> None:
-        if cfg.bridge_api_key and x_bridge_token != cfg.bridge_api_key:
-            raise HTTPException(status_code=401, detail="Invalid or missing X-Bridge-Token")
+        if cfg.bridge_api_key:
+            provided = x_bridge_token or ""
+            if not hmac.compare_digest(provided.encode("utf-8"), cfg.bridge_api_key.encode("utf-8")):
+                raise HTTPException(status_code=401, detail="Invalid or missing X-Bridge-Token")
 
     @app.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
